@@ -1,0 +1,1255 @@
+const ComponentFunction = function() {
+  // @section:imports @depends:[]
+  const React = require('react');
+  const { useState, useEffect, useContext, useMemo, useCallback } = React;
+  const { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Modal, Alert, Platform, StatusBar, ActivityIndicator, FlatList } = require('react-native');
+  const { MaterialIcons } = require('@expo/vector-icons');
+  const { createBottomTabNavigator } = require('@react-navigation/bottom-tabs');
+  // @end:imports
+
+  // @section:theme @depends:[]
+  const storageStrategy = 'local';
+  const primaryColor = '#1E3A8A';
+  const accentColor = '#10B981';
+  const backgroundColor = '#F8FAFC';
+  const cardColor = '#FFFFFF';
+  const textPrimary = '#1F2937';
+  const textSecondary = '#6B7280';
+  const designStyle = 'professional';
+  // @end:theme
+
+  // @section:navigation-setup @depends:[]
+  const Tab = createBottomTabNavigator();
+  // @end:navigation-setup
+
+  // @section:ThemeContext @depends:[theme]
+  const ThemeContext = React.createContext();
+  const ThemeProvider = function(props) {
+    const darkModeState = useState(false);
+    const darkMode = darkModeState[0];
+    const setDarkMode = darkModeState[1];
+    
+    const lightTheme = useMemo(function() {
+      return {
+        colors: {
+          primary: primaryColor,
+          accent: accentColor,
+          background: backgroundColor,
+          card: cardColor,
+          textPrimary: textPrimary,
+          textSecondary: textSecondary,
+          border: '#E5E7EB',
+          success: '#10B981',
+          error: '#EF4444',
+          warning: '#F59E0B',
+          critical: '#DC2626',
+          safe: '#059669'
+        }
+      };
+    }, []);
+    
+    const darkTheme = useMemo(function() {
+      return {
+        colors: {
+          primary: primaryColor,
+          accent: accentColor,
+          background: '#1F2937',
+          card: '#374151',
+          textPrimary: '#F9FAFB',
+          textSecondary: '#D1D5DB',
+          border: '#4B5563',
+          success: '#10B981',
+          error: '#EF4444',
+          warning: '#F59E0B',
+          critical: '#DC2626',
+          safe: '#059669'
+        }
+      };
+    }, []);
+    
+    const theme = darkMode ? darkTheme : lightTheme;
+    
+    const toggleDarkMode = useCallback(function() {
+      setDarkMode(function(prev) { return !prev; });
+    }, []);
+    
+    const value = useMemo(function() {
+      return { theme: theme, darkMode: darkMode, toggleDarkMode: toggleDarkMode, designStyle: designStyle };
+    }, [theme, darkMode, toggleDarkMode]);
+    
+    return React.createElement(ThemeContext.Provider, { value: value }, props.children);
+  };
+  
+  const useTheme = function() { return useContext(ThemeContext); };
+  // @end:ThemeContext
+
+  // @section:HomeScreen-state @depends:[ThemeContext]
+  const useHomeScreenState = function() {
+    const themeContext = useTheme();
+    const theme = themeContext.theme;
+    
+    const activitiesState = useState([
+      { id: '1', name: 'system_monitor.exe', type: 'Process', score: 15, status: 'safe', timestamp: Date.now() - 120000 },
+      { id: '2', name: 'network_scanner.exe', type: 'Process', score: 85, status: 'threat', timestamp: Date.now() - 30000 },
+      { id: '3', name: 'TCP:443 Connection', type: 'Network', score: 25, status: 'normal', timestamp: Date.now() - 45000 },
+      { id: '4', name: 'powershell.exe', type: 'Process', score: 70, status: 'suspicious', timestamp: Date.now() - 15000 },
+      { id: '5', name: 'chrome.exe', type: 'Process', score: 10, status: 'safe', timestamp: Date.now() - 60000 }
+    ]);
+    const activities = activitiesState[0];
+    const setActivities = activitiesState[1];
+    
+    const threatCountState = useState(3);
+    const threatCount = threatCountState[0];
+    const setThreatCount = threatCountState[1];
+    
+    const isMonitoringState = useState(true);
+    const isMonitoring = isMonitoringState[0];
+    const setIsMonitoring = isMonitoringState[1];
+    
+    return {
+      theme: theme,
+      activities: activities,
+      setActivities: setActivities,
+      threatCount: threatCount,
+      setThreatCount: setThreatCount,
+      isMonitoring: isMonitoring,
+      setIsMonitoring: setIsMonitoring
+    };
+  };
+  // @end:HomeScreen-state
+
+  // @section:HomeScreen-handlers @depends:[HomeScreen-state]
+  const homeScreenHandlers = {
+    toggleMonitoring: function(state) {
+      state.setIsMonitoring(function(prev) { return !prev; });
+    },
+    
+    getStatusColor: function(status, theme) {
+      switch(status) {
+        case 'safe': return theme.colors.safe;
+        case 'normal': return theme.colors.success;
+        case 'suspicious': return theme.colors.warning;
+        case 'threat': return theme.colors.critical;
+        default: return theme.colors.textSecondary;
+      }
+    },
+    
+    formatTimestamp: function(timestamp) {
+      const diff = Date.now() - timestamp;
+      const seconds = Math.floor(diff / 1000);
+      if (seconds < 60) return seconds + 's ago';
+      const minutes = Math.floor(seconds / 60);
+      if (minutes < 60) return minutes + 'm ago';
+      const hours = Math.floor(minutes / 60);
+      return hours + 'h ago';
+    }
+  };
+  // @end:HomeScreen-handlers
+
+  // @section:HomeScreen-StatusCard @depends:[styles]
+  const renderStatusCard = function(theme, isMonitoring, threatCount) {
+    return React.createElement(View, { style: [styles.statusCard, { backgroundColor: theme.colors.card }], componentId: 'home-status-card' },
+      React.createElement(View, { style: styles.statusHeader, componentId: 'home-status-header' },
+        React.createElement(Text, { style: [styles.statusTitle, { color: theme.colors.textPrimary }], componentId: 'home-status-title' }, 'System Status'),
+        React.createElement(View, { style: [styles.statusIndicator, { backgroundColor: isMonitoring ? theme.colors.safe : theme.colors.error }], componentId: 'home-status-indicator' })
+      ),
+      React.createElement(Text, { style: [styles.statusText, { color: theme.colors.textSecondary }], componentId: 'home-status-text' }, 
+        isMonitoring ? 'Real-time monitoring active' : 'Monitoring paused'
+      ),
+      React.createElement(View, { style: styles.threatStats, componentId: 'home-threat-stats' },
+        React.createElement(View, { style: styles.threatStat, componentId: 'home-threat-stat-1' },
+          React.createElement(Text, { style: [styles.threatNumber, { color: threatCount > 0 ? theme.colors.critical : theme.colors.safe }], componentId: 'home-threat-number' }, threatCount.toString()),
+          React.createElement(Text, { style: [styles.threatLabel, { color: theme.colors.textSecondary }], componentId: 'home-threat-label' }, 'Active Threats')
+        ),
+        React.createElement(View, { style: styles.threatStat, componentId: 'home-threat-stat-2' },
+          React.createElement(Text, { style: [styles.threatNumber, { color: theme.colors.safe }], componentId: 'home-safe-number' }, '47'),
+          React.createElement(Text, { style: [styles.threatLabel, { color: theme.colors.textSecondary }], componentId: 'home-safe-label' }, 'Safe Processes')
+        )
+      )
+    );
+  };
+  // @end:HomeScreen-StatusCard
+
+  // @section:HomeScreen-ActivityItem @depends:[styles]
+  const renderActivityItem = function(item, theme, handlers) {
+    const statusColor = handlers.getStatusColor(item.status, theme);
+    const timeAgo = handlers.formatTimestamp(item.timestamp);
+    
+    return React.createElement(View, { style: [styles.activityItem, { backgroundColor: theme.colors.card }], componentId: 'home-activity-item-' + item.id },
+      React.createElement(View, { style: styles.activityHeader, componentId: 'home-activity-header-' + item.id },
+        React.createElement(View, { style: styles.activityInfo, componentId: 'home-activity-info-' + item.id },
+          React.createElement(Text, { style: [styles.activityName, { color: theme.colors.textPrimary }], componentId: 'home-activity-name-' + item.id }, item.name),
+          React.createElement(Text, { style: [styles.activityType, { color: theme.colors.textSecondary }], componentId: 'home-activity-type-' + item.id }, item.type + ' • ' + timeAgo)
+        ),
+        React.createElement(View, { style: [styles.scoreContainer, { backgroundColor: statusColor + '20' }], componentId: 'home-score-container-' + item.id },
+          React.createElement(Text, { style: [styles.scoreText, { color: statusColor }], componentId: 'home-score-text-' + item.id }, item.score.toString())
+        )
+      ),
+      React.createElement(View, { style: styles.activityFooter, componentId: 'home-activity-footer-' + item.id },
+        React.createElement(View, { style: [styles.statusBadge, { backgroundColor: statusColor }], componentId: 'home-status-badge-' + item.id },
+          React.createElement(Text, { style: [styles.statusBadgeText], componentId: 'home-status-badge-text-' + item.id }, item.status.toUpperCase())
+        )
+      )
+    );
+  };
+  // @end:HomeScreen-ActivityItem
+
+  // @section:HomeScreen @depends:[HomeScreen-state,HomeScreen-handlers,HomeScreen-StatusCard,HomeScreen-ActivityItem,styles]
+  const HomeScreen = function() {
+    const state = useHomeScreenState();
+    const handlers = homeScreenHandlers;
+    
+    useEffect(function() {
+      let interval;
+      if (state.isMonitoring) {
+        interval = setInterval(function() {
+          const newActivity = {
+            id: Date.now().toString(),
+            name: 'system_update.exe',
+            type: 'Process',
+            score: Math.floor(Math.random() * 100),
+            status: Math.random() > 0.7 ? 'suspicious' : 'safe',
+            timestamp: Date.now()
+          };
+          state.setActivities(function(prev) {
+            return [newActivity].concat(prev.slice(0, 9));
+          });
+        }, 5000);
+      }
+      return function() { if (interval) clearInterval(interval); };
+    }, [state.isMonitoring]);
+    
+    const renderActivityList = function() {
+      return React.createElement(FlatList, {
+        data: state.activities,
+        keyExtractor: function(item) { return item.id; },
+        renderItem: function(listItem) {
+          return renderActivityItem(listItem.item, state.theme, handlers);
+        },
+        style: styles.activityList,
+        contentContainerStyle: { paddingBottom: Platform.OS === 'web' ? 90 : 100 },
+        componentId: 'home-activity-list'
+      });
+    };
+    
+    return React.createElement(View, { style: [styles.container, { backgroundColor: state.theme.colors.background }], componentId: 'home-screen' },
+      React.createElement(View, { style: styles.header, componentId: 'home-header' },
+        React.createElement(Text, { style: [styles.title, { color: state.theme.colors.textPrimary }], componentId: 'home-title' }, 'ThreatSentry'),
+        React.createElement(TouchableOpacity, {
+          style: [styles.monitoringButton, { backgroundColor: state.isMonitoring ? state.theme.colors.critical : state.theme.colors.safe }],
+          onPress: function() { handlers.toggleMonitoring(state); },
+          componentId: 'home-monitoring-toggle'
+        },
+          React.createElement(Text, { style: styles.monitoringButtonText, componentId: 'home-monitoring-text' }, 
+            state.isMonitoring ? 'PAUSE' : 'START'
+          )
+        )
+      ),
+      renderStatusCard(state.theme, state.isMonitoring, state.threatCount),
+      React.createElement(Text, { style: [styles.sectionTitle, { color: state.theme.colors.textPrimary }], componentId: 'home-section-title' }, 'Live Activity Feed'),
+      renderActivityList()
+    );
+  };
+  // @end:HomeScreen
+
+  // @section:ThreatsScreen-state @depends:[ThemeContext]
+  const useThreatsScreenState = function() {
+    const themeContext = useTheme();
+    const theme = themeContext.theme;
+    
+    const threatsState = useState([
+      {
+        id: '1',
+        title: 'Suspicious PowerShell Execution',
+        description: 'Anomalous command line activity detected in powershell.exe',
+        severity: 'High',
+        timestamp: Date.now() - 300000,
+        score: 85,
+        details: 'Process spawned with unusual parameters and network activity'
+      },
+      {
+        id: '2',
+        title: 'Unauthorized Network Scanner',
+        description: 'Port scanning behavior detected from network_scanner.exe',
+        severity: 'Critical',
+        timestamp: Date.now() - 180000,
+        score: 92,
+        details: 'Sequential port scanning targeting multiple hosts'
+      },
+      {
+        id: '3',
+        title: 'Registry Modification Attempt',
+        description: 'Unusual registry access pattern detected',
+        severity: 'Medium',
+        timestamp: Date.now() - 600000,
+        score: 68,
+        details: 'Multiple registry keys accessed in short timeframe'
+      }
+    ]);
+    const threats = threatsState[0];
+    const setThreats = threatsState[1];
+    
+    const selectedThreatState = useState(null);
+    const selectedThreat = selectedThreatState[0];
+    const setSelectedThreat = selectedThreatState[1];
+    
+    const showDetailsState = useState(false);
+    const showDetails = showDetailsState[0];
+    const setShowDetails = showDetailsState[1];
+    
+    return {
+      theme: theme,
+      threats: threats,
+      setThreats: setThreats,
+      selectedThreat: selectedThreat,
+      setSelectedThreat: setSelectedThreat,
+      showDetails: showDetails,
+      setShowDetails: setShowDetails
+    };
+  };
+  // @end:ThreatsScreen-state
+
+  // @section:ThreatsScreen-handlers @depends:[ThreatsScreen-state]
+  const threatsScreenHandlers = {
+    openThreatDetails: function(state, threat) {
+      state.setSelectedThreat(threat);
+      state.setShowDetails(true);
+    },
+    
+    closeThreatDetails: function(state) {
+      state.setShowDetails(false);
+      state.setSelectedThreat(null);
+    },
+    
+    getSeverityColor: function(severity, theme) {
+      switch(severity) {
+        case 'Critical': return theme.colors.critical;
+        case 'High': return theme.colors.error;
+        case 'Medium': return theme.colors.warning;
+        case 'Low': return theme.colors.success;
+        default: return theme.colors.textSecondary;
+      }
+    },
+    
+    formatThreatTimestamp: function(timestamp) {
+      const diff = Date.now() - timestamp;
+      const minutes = Math.floor(diff / 60000);
+      if (minutes < 60) return minutes + ' minutes ago';
+      const hours = Math.floor(minutes / 60);
+      if (hours < 24) return hours + ' hours ago';
+      const days = Math.floor(hours / 24);
+      return days + ' days ago';
+    },
+    
+    dismissThreat: function(state, threatId) {
+      state.setThreats(function(prev) {
+        return prev.filter(function(threat) { return threat.id !== threatId; });
+      });
+      state.setShowDetails(false);
+      state.setSelectedThreat(null);
+      const message = 'Threat dismissed successfully';
+      Platform.OS === 'web' ? window.alert(message) : Alert.alert('Success', message);
+    }
+  };
+  // @end:ThreatsScreen-handlers
+
+  // @section:ThreatsScreen-ThreatItem @depends:[styles]
+  const renderThreatItem = function(threat, theme, handlers, state) {
+    const severityColor = handlers.getSeverityColor(threat.severity, theme);
+    const timeAgo = handlers.formatThreatTimestamp(threat.timestamp);
+    
+    return React.createElement(TouchableOpacity, {
+      style: [styles.threatItem, { backgroundColor: theme.colors.card }],
+      onPress: function() { handlers.openThreatDetails(state, threat); },
+      componentId: 'threats-item-' + threat.id
+    },
+      React.createElement(View, { style: styles.threatHeader, componentId: 'threats-header-' + threat.id },
+        React.createElement(View, { style: styles.threatInfo, componentId: 'threats-info-' + threat.id },
+          React.createElement(Text, { style: [styles.threatTitle, { color: theme.colors.textPrimary }], componentId: 'threats-title-' + threat.id }, threat.title),
+          React.createElement(Text, { style: [styles.threatDescription, { color: theme.colors.textSecondary }], componentId: 'threats-description-' + threat.id }, threat.description)
+        ),
+        React.createElement(View, { style: [styles.severityBadge, { backgroundColor: severityColor }], componentId: 'threats-severity-' + threat.id },
+          React.createElement(Text, { style: styles.severityText, componentId: 'threats-severity-text-' + threat.id }, threat.severity.toUpperCase())
+        )
+      ),
+      React.createElement(View, { style: styles.threatFooter, componentId: 'threats-footer-' + threat.id },
+        React.createElement(Text, { style: [styles.threatTimestamp, { color: theme.colors.textSecondary }], componentId: 'threats-timestamp-' + threat.id }, timeAgo),
+        React.createElement(View, { style: [styles.threatScore, { backgroundColor: severityColor + '20' }], componentId: 'threats-score-' + threat.id },
+          React.createElement(Text, { style: [styles.threatScoreText, { color: severityColor }], componentId: 'threats-score-text-' + threat.id }, 'Risk: ' + threat.score)
+        )
+      )
+    );
+  };
+  // @end:ThreatsScreen-ThreatItem
+
+  // @section:ThreatsScreen-Modal @depends:[styles]
+  const renderThreatDetailsModal = function(state, handlers) {
+    if (!state.selectedThreat) return null;
+    
+    const threat = state.selectedThreat;
+    const severityColor = handlers.getSeverityColor(threat.severity, state.theme);
+    
+    return React.createElement(Modal, {
+      visible: state.showDetails,
+      animationType: 'slide',
+      transparent: true,
+      onRequestClose: function() { handlers.closeThreatDetails(state); },
+      componentId: 'threats-modal'
+    },
+      React.createElement(View, { style: styles.modalOverlay, componentId: 'threats-modal-overlay' },
+        React.createElement(View, { style: [styles.modalContent, { backgroundColor: state.theme.colors.card }], componentId: 'threats-modal-content' },
+          React.createElement(View, { style: styles.modalHeader, componentId: 'threats-modal-header' },
+            React.createElement(Text, { style: [styles.modalTitle, { color: state.theme.colors.textPrimary }], componentId: 'threats-modal-title' }, 'Threat Details'),
+            React.createElement(TouchableOpacity, {
+              style: styles.closeButton,
+              onPress: function() { handlers.closeThreatDetails(state); },
+              componentId: 'threats-modal-close'
+            },
+              React.createElement(MaterialIcons, { name: 'close', size: 24, color: state.theme.colors.textPrimary })
+            )
+          ),
+          React.createElement(ScrollView, { style: styles.modalBody, componentId: 'threats-modal-body' },
+            React.createElement(View, { style: [styles.severityBadge, { backgroundColor: severityColor, alignSelf: 'flex-start' }], componentId: 'threats-modal-severity' },
+              React.createElement(Text, { style: styles.severityText, componentId: 'threats-modal-severity-text' }, threat.severity.toUpperCase())
+            ),
+            React.createElement(Text, { style: [styles.modalThreatTitle, { color: state.theme.colors.textPrimary }], componentId: 'threats-modal-threat-title' }, threat.title),
+            React.createElement(Text, { style: [styles.modalThreatDescription, { color: state.theme.colors.textSecondary }], componentId: 'threats-modal-threat-description' }, threat.description),
+            React.createElement(View, { style: styles.threatDetailSection, componentId: 'threats-modal-details' },
+              React.createElement(Text, { style: [styles.sectionLabel, { color: state.theme.colors.textPrimary }], componentId: 'threats-modal-details-label' }, 'Analysis Details'),
+              React.createElement(Text, { style: [styles.sectionContent, { color: state.theme.colors.textSecondary }], componentId: 'threats-modal-details-content' }, threat.details)
+            ),
+            React.createElement(View, { style: styles.threatDetailSection, componentId: 'threats-modal-risk' },
+              React.createElement(Text, { style: [styles.sectionLabel, { color: state.theme.colors.textPrimary }], componentId: 'threats-modal-risk-label' }, 'Risk Score'),
+              React.createElement(Text, { style: [styles.riskScore, { color: severityColor }], componentId: 'threats-modal-risk-score' }, threat.score + '/100')
+            )
+          ),
+          React.createElement(View, { style: styles.modalActions, componentId: 'threats-modal-actions' },
+            React.createElement(TouchableOpacity, {
+              style: [styles.actionButton, { backgroundColor: state.theme.colors.primary }],
+              onPress: function() { handlers.dismissThreat(state, threat.id); },
+              componentId: 'threats-modal-dismiss'
+            },
+              React.createElement(Text, { style: styles.actionButtonText, componentId: 'threats-modal-dismiss-text' }, 'Dismiss Threat')
+            )
+          )
+        )
+      )
+    );
+  };
+  // @end:ThreatsScreen-Modal
+
+  // @section:ThreatsScreen @depends:[ThreatsScreen-state,ThreatsScreen-handlers,ThreatsScreen-ThreatItem,ThreatsScreen-Modal,styles]
+  const ThreatsScreen = function() {
+    const state = useThreatsScreenState();
+    const handlers = threatsScreenHandlers;
+    
+    const renderThreatsList = function() {
+      if (state.threats.length === 0) {
+        return React.createElement(View, { style: styles.emptyContainer, componentId: 'threats-empty' },
+          React.createElement(MaterialIcons, { name: 'security', size: 64, color: state.theme.colors.textSecondary }),
+          React.createElement(Text, { style: [styles.emptyText, { color: state.theme.colors.textSecondary }], componentId: 'threats-empty-text' }, 'No threats detected'),
+          React.createElement(Text, { style: [styles.emptySubtext, { color: state.theme.colors.textSecondary }], componentId: 'threats-empty-subtext' }, 'Your system is secure')
+        );
+      }
+      
+      return React.createElement(FlatList, {
+        data: state.threats,
+        keyExtractor: function(item) { return item.id; },
+        renderItem: function(listItem) {
+          return renderThreatItem(listItem.item, state.theme, handlers, state);
+        },
+        style: styles.threatsList,
+        contentContainerStyle: { paddingBottom: Platform.OS === 'web' ? 90 : 100 },
+        componentId: 'threats-list'
+      });
+    };
+    
+    return React.createElement(View, { style: [styles.container, { backgroundColor: state.theme.colors.background }], componentId: 'threats-screen' },
+      React.createElement(View, { style: styles.header, componentId: 'threats-header' },
+        React.createElement(Text, { style: [styles.title, { color: state.theme.colors.textPrimary }], componentId: 'threats-title' }, 'Threat Detection'),
+        React.createElement(View, { style: [styles.threatCountBadge, { backgroundColor: state.theme.colors.critical }], componentId: 'threats-count-badge' },
+          React.createElement(Text, { style: styles.threatCountText, componentId: 'threats-count-text' }, state.threats.length.toString())
+        )
+      ),
+      renderThreatsList(),
+      renderThreatDetailsModal(state, handlers)
+    );
+  };
+  // @end:ThreatsScreen
+
+  // @section:SettingsScreen-state @depends:[ThemeContext]
+  const useSettingsScreenState = function() {
+    const themeContext = useTheme();
+    const theme = themeContext.theme;
+    const darkMode = themeContext.darkMode;
+    const toggleDarkMode = themeContext.toggleDarkMode;
+    
+    const sensitivityState = useState(75);
+    const sensitivity = sensitivityState[0];
+    const setSensitivity = sensitivityState[1];
+    
+    const notificationsState = useState(true);
+    const notifications = notificationsState[0];
+    const setNotifications = notificationsState[1];
+    
+    const realTimeState = useState(true);
+    const realTime = realTimeState[0];
+    const setRealTime = realTimeState[1];
+    
+    const whitelistState = useState(['chrome.exe', 'explorer.exe', 'system']);
+    const whitelist = whitelistState[0];
+    const setWhitelist = whitelistState[1];
+    
+    const showAddWhitelistState = useState(false);
+    const showAddWhitelist = showAddWhitelistState[0];
+    const setShowAddWhitelist = showAddWhitelistState[1];
+    
+    const newProcessState = useState('');
+    const newProcess = newProcessState[0];
+    const setNewProcess = newProcessState[1];
+    
+    return {
+      theme: theme,
+      darkMode: darkMode,
+      toggleDarkMode: toggleDarkMode,
+      sensitivity: sensitivity,
+      setSensitivity: setSensitivity,
+      notifications: notifications,
+      setNotifications: setNotifications,
+      realTime: realTime,
+      setRealTime: setRealTime,
+      whitelist: whitelist,
+      setWhitelist: setWhitelist,
+      showAddWhitelist: showAddWhitelist,
+      setShowAddWhitelist: setShowAddWhitelist,
+      newProcess: newProcess,
+      setNewProcess: setNewProcess
+    };
+  };
+  // @end:SettingsScreen-state
+
+  // @section:SettingsScreen-handlers @depends:[SettingsScreen-state]
+  const settingsScreenHandlers = {
+    addToWhitelist: function(state) {
+      if (state.newProcess.trim()) {
+        state.setWhitelist(function(prev) { return prev.concat([state.newProcess.trim()]); });
+        state.setNewProcess('');
+        state.setShowAddWhitelist(false);
+        const message = 'Process added to whitelist';
+        Platform.OS === 'web' ? window.alert(message) : Alert.alert('Success', message);
+      }
+    },
+    
+    removeFromWhitelist: function(state, processName) {
+      state.setWhitelist(function(prev) {
+        return prev.filter(function(item) { return item !== processName; });
+      });
+    },
+    
+    resetSettings: function(state) {
+      const confirmAction = function() {
+        state.setSensitivity(75);
+        state.setNotifications(true);
+        state.setRealTime(true);
+        state.setWhitelist(['chrome.exe', 'explorer.exe', 'system']);
+        const message = 'Settings reset to default';
+        Platform.OS === 'web' ? window.alert(message) : Alert.alert('Reset Complete', message);
+      };
+      
+      if (Platform.OS === 'web') {
+        if (window.confirm('Are you sure you want to reset all settings?')) {
+          confirmAction();
+        }
+      } else {
+        Alert.alert(
+          'Reset Settings',
+          'Are you sure you want to reset all settings to default?',
+          [
+            { text: 'Cancel', style: 'cancel' },
+            { text: 'Reset', onPress: confirmAction }
+          ]
+        );
+      }
+    }
+  };
+  // @end:SettingsScreen-handlers
+
+  // @section:SettingsScreen-SettingItem @depends:[styles]
+  const renderSettingItem = function(title, subtitle, rightComponent, theme) {
+    return React.createElement(View, { style: [styles.settingItem, { backgroundColor: theme.colors.card }], componentId: 'settings-item-' + title.replace(/\s+/g, '-').toLowerCase() },
+      React.createElement(View, { style: styles.settingInfo, componentId: 'settings-info-' + title.replace(/\s+/g, '-').toLowerCase() },
+        React.createElement(Text, { style: [styles.settingTitle, { color: theme.colors.textPrimary }], componentId: 'settings-title-' + title.replace(/\s+/g, '-').toLowerCase() }, title),
+        subtitle ? React.createElement(Text, { style: [styles.settingSubtitle, { color: theme.colors.textSecondary }], componentId: 'settings-subtitle-' + title.replace(/\s+/g, '-').toLowerCase() }, subtitle) : null
+      ),
+      rightComponent
+    );
+  };
+  // @end:SettingsScreen-SettingItem
+
+  // @section:SettingsScreen-WhitelistModal @depends:[styles]
+  const renderWhitelistModal = function(state, handlers) {
+    return React.createElement(Modal, {
+      visible: state.showAddWhitelist,
+      animationType: 'slide',
+      transparent: true,
+      onRequestClose: function() { state.setShowAddWhitelist(false); },
+      componentId: 'settings-whitelist-modal'
+    },
+      React.createElement(View, { style: styles.modalOverlay, componentId: 'settings-modal-overlay' },
+        React.createElement(View, { style: [styles.modalContent, { backgroundColor: state.theme.colors.card }], componentId: 'settings-modal-content' },
+          React.createElement(Text, { style: [styles.modalTitle, { color: state.theme.colors.textPrimary }], componentId: 'settings-modal-title' }, 'Add to Whitelist'),
+          React.createElement(TextInput, {
+            style: [styles.textInput, { backgroundColor: state.theme.colors.background, color: state.theme.colors.textPrimary }],
+            placeholder: 'Enter process name (e.g., notepad.exe)',
+            placeholderTextColor: state.theme.colors.textSecondary,
+            value: state.newProcess,
+            onChangeText: state.setNewProcess,
+            componentId: 'settings-process-input'
+          }),
+          React.createElement(View, { style: styles.modalActions, componentId: 'settings-modal-actions' },
+            React.createElement(TouchableOpacity, {
+              style: [styles.modalButton, { backgroundColor: state.theme.colors.textSecondary }],
+              onPress: function() { state.setShowAddWhitelist(false); },
+              componentId: 'settings-modal-cancel'
+            },
+              React.createElement(Text, { style: styles.modalButtonText, componentId: 'settings-modal-cancel-text' }, 'Cancel')
+            ),
+            React.createElement(TouchableOpacity, {
+              style: [styles.modalButton, { backgroundColor: state.theme.colors.primary }],
+              onPress: function() { handlers.addToWhitelist(state); },
+              componentId: 'settings-modal-add'
+            },
+              React.createElement(Text, { style: styles.modalButtonText, componentId: 'settings-modal-add-text' }, 'Add')
+            )
+          )
+        )
+      )
+    );
+  };
+  // @end:SettingsScreen-WhitelistModal
+
+  // @section:SettingsScreen @depends:[SettingsScreen-state,SettingsScreen-handlers,SettingsScreen-SettingItem,SettingsScreen-WhitelistModal,styles]
+  const SettingsScreen = function() {
+    const state = useSettingsScreenState();
+    const handlers = settingsScreenHandlers;
+    
+    const renderSensitivitySlider = function() {
+      return React.createElement(View, { style: styles.sliderContainer, componentId: 'settings-slider-container' },
+        React.createElement(View, { style: [styles.sliderTrack, { backgroundColor: state.theme.colors.border }], componentId: 'settings-slider-track' },
+          React.createElement(View, { 
+            style: [styles.sliderFill, { 
+              backgroundColor: state.theme.colors.primary, 
+              width: state.sensitivity + '%' 
+            }], 
+            componentId: 'settings-slider-fill' 
+          }),
+          React.createElement(TouchableOpacity, { 
+            style: [styles.sliderThumb, { 
+              backgroundColor: state.theme.colors.primary,
+              left: (state.sensitivity - 2) + '%'
+            }], 
+            componentId: 'settings-slider-thumb' 
+          })
+        ),
+        React.createElement(Text, { style: [styles.sliderValue, { color: state.theme.colors.textPrimary }], componentId: 'settings-slider-value' }, state.sensitivity + '%')
+      );
+    };
+    
+    const renderToggleSwitch = function(value, onToggle) {
+      return React.createElement(TouchableOpacity, {
+        style: [styles.toggleSwitch, { backgroundColor: value ? state.theme.colors.primary : state.theme.colors.border }],
+        onPress: onToggle,
+        componentId: 'settings-toggle'
+      },
+        React.createElement(View, { 
+          style: [styles.toggleThumb, { 
+            backgroundColor: '#FFFFFF',
+            transform: [{ translateX: value ? 20 : 2 }]
+          }], 
+          componentId: 'settings-toggle-thumb' 
+        })
+      );
+    };
+    
+    const renderWhitelistItems = function() {
+      return React.createElement(View, { style: styles.whitelistContainer, componentId: 'settings-whitelist-container' },
+        React.createElement(View, { style: styles.whitelistHeader, componentId: 'settings-whitelist-header' },
+          React.createElement(Text, { style: [styles.whitelistTitle, { color: state.theme.colors.textPrimary }], componentId: 'settings-whitelist-title' }, 'Trusted Processes'),
+          React.createElement(TouchableOpacity, {
+            style: [styles.addButton, { backgroundColor: state.theme.colors.primary }],
+            onPress: function() { state.setShowAddWhitelist(true); },
+            componentId: 'settings-add-whitelist'
+          },
+            React.createElement(MaterialIcons, { name: 'add', size: 20, color: '#FFFFFF' })
+          )
+        ),
+        React.createElement(FlatList, {
+          data: state.whitelist,
+          keyExtractor: function(item, index) { return index.toString(); },
+          renderItem: function(listItem) {
+            return React.createElement(View, { style: [styles.whitelistItem, { backgroundColor: state.theme.colors.card }], componentId: 'settings-whitelist-item-' + listItem.index },
+              React.createElement(Text, { style: [styles.whitelistText, { color: state.theme.colors.textPrimary }], componentId: 'settings-whitelist-text-' + listItem.index }, listItem.item),
+              React.createElement(TouchableOpacity, {
+                onPress: function() { handlers.removeFromWhitelist(state, listItem.item); },
+                componentId: 'settings-remove-whitelist-' + listItem.index
+              },
+                React.createElement(MaterialIcons, { name: 'remove-circle', size: 20, color: state.theme.colors.error })
+              )
+            );
+          },
+          style: styles.whitelistList,
+          componentId: 'settings-whitelist-list'
+        })
+      );
+    };
+    
+    return React.createElement(View, { style: [styles.container, { backgroundColor: state.theme.colors.background }], componentId: 'settings-screen' },
+      React.createElement(ScrollView, { 
+        contentContainerStyle: { paddingBottom: Platform.OS === 'web' ? 90 : 100 },
+        componentId: 'settings-scroll' 
+      },
+        React.createElement(Text, { style: [styles.title, { color: state.theme.colors.textPrimary }], componentId: 'settings-title' }, 'Settings'),
+        
+        React.createElement(Text, { style: [styles.sectionHeader, { color: state.theme.colors.textPrimary }], componentId: 'settings-detection-header' }, 'Detection Settings'),
+        renderSettingItem(
+          'Sensitivity Level',
+          'Adjust threat detection sensitivity',
+          renderSensitivitySlider(),
+          state.theme
+        ),
+        renderSettingItem(
+          'Real-time Monitoring',
+          'Enable continuous system monitoring',
+          renderToggleSwitch(state.realTime, function() { state.setRealTime(function(prev) { return !prev; }); }),
+          state.theme
+        ),
+        renderSettingItem(
+          'Push Notifications',
+          'Receive alerts for detected threats',
+          renderToggleSwitch(state.notifications, function() { state.setNotifications(function(prev) { return !prev; }); }),
+          state.theme
+        ),
+        
+        React.createElement(Text, { style: [styles.sectionHeader, { color: state.theme.colors.textPrimary }], componentId: 'settings-appearance-header' }, 'Appearance'),
+        renderSettingItem(
+          'Dark Mode',
+          'Switch between light and dark themes',
+          renderToggleSwitch(state.darkMode, state.toggleDarkMode),
+          state.theme
+        ),
+        
+        React.createElement(Text, { style: [styles.sectionHeader, { color: state.theme.colors.textPrimary }], componentId: 'settings-whitelist-header' }, 'Security Exceptions'),
+        renderWhitelistItems(),
+        
+        React.createElement(TouchableOpacity, {
+          style: [styles.resetButton, { backgroundColor: state.theme.colors.error }],
+          onPress: function() { handlers.resetSettings(state); },
+          componentId: 'settings-reset'
+        },
+          React.createElement(Text, { style: styles.resetButtonText, componentId: 'settings-reset-text' }, 'Reset to Default Settings')
+        )
+      ),
+      renderWhitelistModal(state, handlers)
+    );
+  };
+  // @end:SettingsScreen
+
+  // @section:TabNavigator @depends:[HomeScreen,ThreatsScreen,SettingsScreen,navigation-setup,styles]
+  const TabNavigator = function() {
+    const themeContext = useTheme();
+    const theme = themeContext.theme;
+    
+    return React.createElement(View, { style: { flex: 1, width: '100%', height: '100%', overflow: 'hidden' }, componentId: 'tab-navigator-container' },
+      React.createElement(Tab.Navigator, {
+        screenOptions: function(route) {
+          return {
+            tabBarIcon: function(iconProps) {
+              let iconName;
+              if (route.route.name === 'Home') {
+                iconName = 'dashboard';
+              } else if (route.route.name === 'Threats') {
+                iconName = 'security';
+              } else if (route.route.name === 'Settings') {
+                iconName = 'settings';
+              }
+              return React.createElement(MaterialIcons, { 
+                name: iconName, 
+                size: iconProps.size, 
+                color: iconProps.color 
+              });
+            },
+            tabBarActiveTintColor: theme.colors.primary,
+            tabBarInactiveTintColor: theme.colors.textSecondary,
+            tabBarStyle: {
+              backgroundColor: theme.colors.card,
+              borderTopColor: theme.colors.border,
+              position: 'absolute',
+              bottom: 0
+            },
+            headerShown: false
+          };
+        },
+        componentId: 'tab-navigator'
+      },
+        React.createElement(Tab.Screen, { 
+          name: 'Home', 
+          component: HomeScreen,
+          options: { title: 'Monitor' }
+        }),
+        React.createElement(Tab.Screen, { 
+          name: 'Threats', 
+          component: ThreatsScreen,
+          options: { title: 'Threats' }
+        }),
+        React.createElement(Tab.Screen, { 
+          name: 'Settings', 
+          component: SettingsScreen,
+          options: { title: 'Settings' }
+        })
+      )
+    );
+  };
+  // @end:TabNavigator
+
+  // @section:styles @depends:[theme]
+  const styles = StyleSheet.create({
+    container: {
+      flex: 1,
+      paddingTop: Platform.OS === 'ios' ? 50 : 20
+    },
+    header: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      paddingHorizontal: 20,
+      paddingVertical: 16,
+      marginBottom: 20
+    },
+    title: {
+      fontSize: 28,
+      fontWeight: 'bold'
+    },
+    statusCard: {
+      marginHorizontal: 20,
+      marginBottom: 20,
+      padding: 20,
+      borderRadius: 12,
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.1,
+      shadowRadius: 4,
+      elevation: 3
+    },
+    statusHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: 8
+    },
+    statusTitle: {
+      fontSize: 18,
+      fontWeight: '600'
+    },
+    statusIndicator: {
+      width: 12,
+      height: 12,
+      borderRadius: 6
+    },
+    statusText: {
+      fontSize: 14,
+      marginBottom: 16
+    },
+    threatStats: {
+      flexDirection: 'row',
+      justifyContent: 'space-around'
+    },
+    threatStat: {
+      alignItems: 'center'
+    },
+    threatNumber: {
+      fontSize: 24,
+      fontWeight: 'bold'
+    },
+    threatLabel: {
+      fontSize: 12,
+      marginTop: 4
+    },
+    monitoringButton: {
+      paddingHorizontal: 16,
+      paddingVertical: 8,
+      borderRadius: 8
+    },
+    monitoringButtonText: {
+      color: '#FFFFFF',
+      fontWeight: 'bold',
+      fontSize: 12
+    },
+    sectionTitle: {
+      fontSize: 20,
+      fontWeight: '600',
+      marginHorizontal: 20,
+      marginBottom: 16
+    },
+    activityList: {
+      flex: 1,
+      paddingHorizontal: 20
+    },
+    activityItem: {
+      padding: 16,
+      marginBottom: 12,
+      borderRadius: 12,
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 1 },
+      shadowOpacity: 0.05,
+      shadowRadius: 2,
+      elevation: 2
+    },
+    activityHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'flex-start',
+      marginBottom: 12
+    },
+    activityInfo: {
+      flex: 1
+    },
+    activityName: {
+      fontSize: 16,
+      fontWeight: '600',
+      marginBottom: 4
+    },
+    activityType: {
+      fontSize: 12
+    },
+    scoreContainer: {
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      borderRadius: 6,
+      minWidth: 40,
+      alignItems: 'center'
+    },
+    scoreText: {
+      fontSize: 12,
+      fontWeight: 'bold'
+    },
+    activityFooter: {
+      flexDirection: 'row',
+      justifyContent: 'flex-start'
+    },
+    statusBadge: {
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      borderRadius: 6
+    },
+    statusBadgeText: {
+      color: '#FFFFFF',
+      fontSize: 10,
+      fontWeight: 'bold'
+    },
+    threatsList: {
+      flex: 1,
+      paddingHorizontal: 20
+    },
+    threatItem: {
+      padding: 16,
+      marginBottom: 12,
+      borderRadius: 12,
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 1 },
+      shadowOpacity: 0.05,
+      shadowRadius: 2,
+      elevation: 2
+    },
+    threatHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'flex-start',
+      marginBottom: 12
+    },
+    threatInfo: {
+      flex: 1,
+      marginRight: 12
+    },
+    threatTitle: {
+      fontSize: 16,
+      fontWeight: '600',
+      marginBottom: 4
+    },
+    threatDescription: {
+      fontSize: 14,
+      lineHeight: 20
+    },
+    severityBadge: {
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      borderRadius: 6
+    },
+    severityText: {
+      color: '#FFFFFF',
+      fontSize: 10,
+      fontWeight: 'bold'
+    },
+    threatFooter: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center'
+    },
+    threatTimestamp: {
+      fontSize: 12
+    },
+    threatScore: {
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      borderRadius: 6
+    },
+    threatScoreText: {
+      fontSize: 12,
+      fontWeight: 'bold'
+    },
+    threatCountBadge: {
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      borderRadius: 12,
+      minWidth: 24,
+      alignItems: 'center'
+    },
+    threatCountText: {
+      color: '#FFFFFF',
+      fontSize: 12,
+      fontWeight: 'bold'
+    },
+    emptyContainer: {
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+      paddingVertical: 60
+    },
+    emptyText: {
+      fontSize: 18,
+      fontWeight: '600',
+      marginTop: 16
+    },
+    emptySubtext: {
+      fontSize: 14,
+      marginTop: 4
+    },
+    modalOverlay: {
+      flex: 1,
+      backgroundColor: 'rgba(0, 0, 0, 0.5)',
+      justifyContent: 'center',
+      alignItems: 'center'
+    },
+    modalContent: {
+      width: '90%',
+      maxWidth: 400,
+      borderRadius: 12,
+      padding: 20,
+      maxHeight: '80%'
+    },
+    modalHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: 20
+    },
+    modalTitle: {
+      fontSize: 20,
+      fontWeight: 'bold'
+    },
+    closeButton: {
+      padding: 4
+    },
+    modalBody: {
+      maxHeight: 300
+    },
+    modalThreatTitle: {
+      fontSize: 18,
+      fontWeight: '600',
+      marginTop: 12,
+      marginBottom: 8
+    },
+    modalThreatDescription: {
+      fontSize: 14,
+      lineHeight: 20,
+      marginBottom: 20
+    },
+    threatDetailSection: {
+      marginBottom: 16
+    },
+    sectionLabel: {
+      fontSize: 14,
+      fontWeight: '600',
+      marginBottom: 8
+    },
+    sectionContent: {
+      fontSize: 14,
+      lineHeight: 20
+    },
+    riskScore: {
+      fontSize: 18,
+      fontWeight: 'bold'
+    },
+    modalActions: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      marginTop: 20
+    },
+    actionButton: {
+      flex: 1,
+      paddingVertical: 12,
+      borderRadius: 8,
+      alignItems: 'center'
+    },
+    actionButtonText: {
+      color: '#FFFFFF',
+      fontWeight: 'bold'
+    },
+    modalButton: {
+      flex: 1,
+      paddingVertical: 12,
+      marginHorizontal: 4,
+      borderRadius: 8,
+      alignItems: 'center'
+    },
+    modalButtonText: {
+      color: '#FFFFFF',
+      fontWeight: 'bold'
+    },
+    sectionHeader: {
+      fontSize: 18,
+      fontWeight: '600',
+      marginHorizontal: 20,
+      marginTop: 20,
+      marginBottom: 16
+    },
+    settingItem: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      padding: 16,
+      marginHorizontal: 20,
+      marginBottom: 8,
+      borderRadius: 12,
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 1 },
+      shadowOpacity: 0.05,
+      shadowRadius: 2,
+      elevation: 2
+    },
+    settingInfo: {
+      flex: 1,
+      marginRight: 16
+    },
+    settingTitle: {
+      fontSize: 16,
+      fontWeight: '600',
+      marginBottom: 4
+    },
+    settingSubtitle: {
+      fontSize: 12
+    },
+    toggleSwitch: {
+      width: 48,
+      height: 28,
+      borderRadius: 14,
+      justifyContent: 'center'
+    },
+    toggleThumb: {
+      width: 24,
+      height: 24,
+      borderRadius: 12
+    },
+    sliderContainer: {
+      alignItems: 'center'
+    },
+    sliderTrack: {
+      width: 100,
+      height: 4,
+      borderRadius: 2,
+      position: 'relative'
+    },
+    sliderFill: {
+      height: 4,
+      borderRadius: 2,
+      position: 'absolute'
+    },
+    sliderThumb: {
+      width: 16,
+      height: 16,
+      borderRadius: 8,
+      position: 'absolute',
+      top: -6
+    },
+    sliderValue: {
+      fontSize: 12,
+      marginTop: 8,
+      fontWeight: 'bold'
+    },
+    whitelistContainer: {
+      marginHorizontal: 20,
+      marginBottom: 20
+    },
+    whitelistHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: 12
+    },
+    whitelistTitle: {
+      fontSize: 16,
+      fontWeight: '600'
+    },
+    addButton: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      justifyContent: 'center',
+      alignItems: 'center'
+    },
+    whitelistList: {
+      maxHeight: 200
+    },
+    whitelistItem: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      padding: 12,
+      marginBottom: 4,
+      borderRadius: 8
+    },
+    whitelistText: {
+      fontSize: 14,
+      flex: 1
+    },
+    textInput: {
+      borderWidth: 1,
+      borderColor: '#E5E7EB',
+      borderRadius: 8,
+      padding: 12,
+      marginBottom: 20,
+      fontSize: 14
+    },
+    resetButton: {
+      marginHorizontal: 20,
+      marginVertical: 20,
+      paddingVertical: 12,
+      borderRadius: 8,
+      alignItems: 'center'
+    },
+    resetButtonText: {
+      color: '#FFFFFF',
+      fontWeight: 'bold'
+    }
+  });
+  // @end:styles
+
+  // @section:return @depends:[ThemeProvider,TabNavigator]
+  return React.createElement(ThemeProvider, null,
+    React.createElement(View, { style: { flex: 1, width: '100%', height: '100%' }, componentId: 'app-root' },
+      React.createElement(StatusBar, { barStyle: 'dark-content' }),
+      React.createElement(TabNavigator)
+    )
+  );
+  // @end:return
+};
+return ComponentFunction;
